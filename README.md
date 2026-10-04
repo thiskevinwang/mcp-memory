@@ -36,3 +36,5 @@ Authentication is powered by clerk. The token verifier implements [MCP's `OAuthT
 And as stated above, auth is _conditionally enforced_ across this MCP server. See the access control list (ACL) in [acl.ts](./acl.ts) for access policy.
 
 Data is namespaced by authenticated user id.
+
+Requires `@clerk/backend` >= 3.19.0, for `audience` verification.

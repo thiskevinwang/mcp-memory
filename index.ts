@@ -25,6 +25,7 @@ const resourceMetadataUrl = getOAuthProtectedResourceMetadataUrl(resourceUrl);
 const clerkAuth = new ClerkAuth({
   publishableKey: env.CLERK_PUBLISHABLE_KEY,
   secretKey: env.CLERK_SECRET_KEY,
+  audience: resourceUrl.href,
 });
 
 const gate = requireBearerAuth({
