@@ -1,0 +1,23 @@
+{
+  "name": "@thiskevinwang/mem",
+  "version": "0.1.0",
+  "description": "Cross-agent memory CLI, stdio MCP proxy, and agent setup installer for mcp-memory.",
+  "type": "module",
+  "bin": {
+    "mem": "./dist/mem.js"
+  },
+  "files": [
+    "dist",
+    "assets"
+  ],
+  "scripts": {
+    "dev": "bun ./bin/mem.ts",
+    "build": "bun build ./bin/mem.ts --target=bun --outfile=./dist/mem.js && chmod +x ./dist/mem.js",
+    "prepack": "bun run build"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.0.0",
+    "@modelcontextprotocol/client": "^2.0.0",
+    "zod": "^4.6.5"
+  }
+}

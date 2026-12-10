@@ -31,4 +31,18 @@
       "remote": true,
     },
   ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "USER_MEMORY",
+        "class_name": "UserMemoryDO",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["UserMemoryDO"],
+    },
+  ],
 }

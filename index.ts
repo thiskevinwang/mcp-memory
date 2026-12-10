@@ -1,23 +1,18 @@
 import { env } from "cloudflare:workers";
 
 import {
-  createMcpHandler,
-  McpServer,
-  requireBearerAuth,
-  buildOAuthProtectedResourceMetadata,
   getOAuthProtectedResourceMetadataUrl,
+  requireBearerAuth,
   resourceUrlFromServerUrl,
-  type ClientRequest,
-  isJSONRPCRequest,
 } from "@modelcontextprotocol/server";
-import { createMcpHonoApp } from "@modelcontextprotocol/hono";
 
+import { createMemoryApp } from "@/api/routes";
 import { ClerkAuth } from "@/clerk-auth";
+import { createWorkersAiClairicClassifier } from "@/storage/clairic";
+import { createCloudflareHybridMemoryStore } from "@/storage/hybrid-store";
+import { UserMemoryDO } from "@/storage/user-memory-do";
 
-import { createCloudflareMemoryStore } from "@/tools/memory.store";
-import { registerAuthTools } from "@/tools/auth.tool";
-import { registerMemoryTools } from "@/tools/memory.tool";
-import { isPublicRequest, acl } from "@/acl";
+export { UserMemoryDO };
 
 const resourceUrl = resourceUrlFromServerUrl(env.MCP_RESOURCE_URL);
 const resourceMetadataUrl = getOAuthProtectedResourceMetadataUrl(resourceUrl);
@@ -33,88 +28,23 @@ const gate = requireBearerAuth({
   resourceMetadataUrl,
 });
 
-const mcpHttpHandler = createMcpHandler(() => {
-  const server = new McpServer({ name: "mcp-memory", version: "1.0.0" });
-  // whoami
-  registerAuthTools(server);
-
-  // capture, recall
-  const memoryStore = createCloudflareMemoryStore(env.AI, env.MEMORIES);
-  registerMemoryTools(server, memoryStore);
-
-  return server;
+const memoryService = createCloudflareHybridMemoryStore({
+  ai: env.AI,
+  vectorIndex: env.MEMORIES,
+  userMemoryNamespace: env.USER_MEMORY,
+  classifyMemory: createWorkersAiClairicClassifier(env.AI),
 });
 
-const app = createMcpHonoApp({
+const app = createMemoryApp({
+  memoryService,
+  gate,
+  resourceUrl,
+  getOAuthMetadata: () => clerkAuth.getOAuthMetadata(),
   allowedHosts: env.ALLOWED_HOSTS,
 });
 
-app.get("/", (c) => {
-  return c.text("You're probably looking for /mcp");
-});
-
-// returns
-// - resource: <this server>
-// - authorization_servers: [<discovered from oauth metadata>]
-app.get(".well-known/oauth-protected-resource/mcp", async (c) => {
-  return c.json(
-    buildOAuthProtectedResourceMetadata({
-      resourceServerUrl: resourceUrl,
-      oauthMetadata: await clerkAuth.getOAuthMetadata(),
-    }),
-  );
-});
-
-app.all(
-  "/mcp",
-  // handler
-  async (c) => {
-    // @ts-expect-error - createMcpHonoApp provides the `parsedBody` Hono variable.
-    const parsedBody = c.get("parsedBody") as ClientRequest;
-    if (!isJSONRPCRequest(parsedBody)) {
-      // invalid client requests shouldn't even be considered for auth
-      return c.json(
-        {
-          error: "invalid_client_request",
-          error_description: "Invalid client request",
-        },
-        422,
-      );
-    }
-
-    const authInfo = await gate(c.req.raw);
-
-    if (authInfo instanceof Response) {
-      // this means no auth is present, and authInfo is a challenge
-      // but we can still let some "public" requests go through
-      if (isPublicRequest(parsedBody, acl)) {
-        return mcpHttpHandler.fetch(c.req.raw, {
-          parsedBody,
-        });
-      }
-      return authInfo;
-    }
-
-    return mcpHttpHandler.fetch(c.req.raw, {
-      parsedBody,
-      authInfo: authInfo,
-    });
-  },
-);
-
-app.onError((err, c) => {
-  console.error(err);
-  return c.json(
-    {
-      error: "unexpected_error",
-      error_description: "Unexpected error",
-    },
-    500,
-  );
-});
-
 export default {
-  fetch(req, env, ctx) {
-    return app.fetch(req, env, ctx);
+  fetch(req, workerEnv, ctx) {
+    return app.fetch(req, workerEnv, ctx);
   },
 } satisfies ExportedHandler<Env>;

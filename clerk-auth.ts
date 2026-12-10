@@ -47,8 +47,10 @@ export class ClerkAuth implements OAuthTokenVerifier {
 
   metadata?: OAuthMetadata;
   async getOAuthMetadata(): Promise<OAuthMetadata> {
-    const url = new URL(".well-known/oauth-authorization-server", this.fapiURL);
-    this.metadata ??= await fetch(url).then((res) => res.json());
+    if (!this.metadata) {
+      const url = new URL(".well-known/oauth-authorization-server", this.fapiURL);
+      this.metadata = (await fetch(url).then((res) => res.json())) as OAuthMetadata;
+    }
     return this.metadata;
   }
 

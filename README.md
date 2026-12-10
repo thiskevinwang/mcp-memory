@@ -1,40 +1,72 @@
 # mcp-memory
 
-This is an MCP server built on [`@modelcontextprotocol/server` V2](https://ts.sdk.modelcontextprotocol.io/v2/)
+`mcp-memory` is a cross-agent memory server built on Cloudflare Workers, [`@modelcontextprotocol/server` v2](https://ts.sdk.modelcontextprotocol.io/v2/), Clerk OAuth, Workers AI, Per-User SQLite Durable Objects, and Cloudflare Vectorize, paired with the Bun-native `mem` CLI.
 
-This MCP server allows certain unauthenticated operations, like discovery and tool listing, and won't immediately return an auth challenge.
+## Quick start with `mem`
 
-## Tools
+Install and configure `mcp-memory` across Codex, Claude Code, Grok, and Antigravity:
 
-Listing the tools is a public action.
+```bash
+task cli:install
+mem agent setup
+```
 
-Certain tools require auth, and will challenge the client.
+`mem agent setup` completes browser OAuth once, saves refreshable credentials in `~/.config/mem/` with `0600` permissions, registers `mem mcp` as a local stdio MCP proxy, installs the `memory` skill, and wires lifecycle hooks for each selected agent.
 
-| Tool | Requires Auth | Description | 
+### CLI commands
+
+```bash
+mem agent setup [--agents codex,claude,grok,antigravity] [--project] [--url <url>] [--yes]
+mem agent status [--project] [--json]
+mem agent remove [--agents codex,claude,grok,antigravity] [--project]
+
+mem login [--url <url>]
+mem logout
+mem whoami
+
+mem capture "Run wrangler types before tsc when bindings change." --type procedural --scope project
+mem recall "wrangler types"
+mem ls [--project <slug>] [--include-history]
+mem forget <id>
+
+mem projects ls
+mem projects pin <slug>
+mem projects rename <old-slug> <new-slug>
+mem projects alias <canonical-slug> <alias>
+```
+
+## Memory model
+
+Each memory belongs to one content type and one scope tier:
+
+- `episodic`: Records a specific past incident, debugging session, or decision event.
+- `semantic`: Records a durable fact, user preference, relationship, or active architectural decision.
+- `procedural`: Records a reusable check, command sequence, or workflow rule.
+
+Scopes separate `global` user-wide preferences from `project` labels. When `type`, `scope`, or `project` is omitted on `capture`, the Worker runs `@cf/cloudflare/clairic-flash` against the user's project registry and leaves uncertain fields unset based on `p_null` thresholds.
+
+## Storage and hybrid search
+
+Each authenticated user gets an isolated `UserMemoryDO` SQLite Durable Object with an FTS5 index alongside a `SHA-256(userId)` Vectorize namespace powered by `@cf/qwen/qwen3-embedding-0.6b`. `recall` merges FTS5 keyword matches and Vectorize semantic matches via Reciprocal Rank Fusion while enforcing authoritative active state from SQLite.
+
+## Tools and access control
+
+Listing tools and calling `whoami` without `requireAuth` remain public actions per [acl.ts](./acl.ts). Authenticated tools challenge unauthenticated callers via Clerk OAuth (`@clerk/backend` >= 3.19.0 for `audience` verification).
+
+| Tool | Requires Auth | Description |
 | :--- | :--- | :--- |
-| `whoami` | ❌ | Displays info about the subject. Returns empty fields if not authenticated |
-| `recall` | ✅ | Recalls _memories_ in order similarity to a given input query |
-| `capture` | ✅ | Persists a given input as a _memory_. |
+| `whoami` | No | Displays subject info, returning empty fields when unauthenticated. |
+| `capture` | Yes | Persists one atomic memory with secret scanning, deduplication, and Clairic classification fallback. |
+| `recall` | Yes | Hybrid FTS5 and Vectorize search returning untrusted-framed historical notes. |
+| `supersede` | Yes | Replaces an outdated memory ID with a new statement while preserving lineage. |
+| `forget` | Yes | Soft-deletes a memory from active recall and removes its vector from Vectorize. |
 
+## Server deployment
 
-### Memory
+Provision the Vectorize metadata indexes once before deploying typed writes:
 
-This server implements a "memory" interface, but that is really secondary to the auth pieces of this project.
-
-This interface and implementation are 100% AI written, as I was not focused on this part of the code.
-
-## Authentication & Authorization 
-
-This part of the code is 100% human written because:
-
-1. I wanted to write this by hand.
-1. I wanted to land on a super lean integration — something that felt _right_, to me as a human.
-1. I ran out of Codex credits.
-
-Authentication is powered by clerk. The token verifier implements [MCP's `OAuthTokenVerifier`.](https://ts.sdk.modelcontextprotocol.io/v2/serving/authorization.html#require-a-bearer-token)
-
-And as stated above, auth is _conditionally enforced_ across this MCP server. See the access control list (ACL) in [acl.ts](./acl.ts) for access policy.
-
-Data is namespaced by authenticated user id.
-
-Requires `@clerk/backend` >= 3.19.0, for `audience` verification.
+```bash
+task vectorize:setup
+task test
+task deploy
+```
