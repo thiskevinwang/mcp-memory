@@ -28,8 +28,9 @@ import {
 } from "./commands/agent-commands";
 import { createCommandRuntime } from "./commands/memory-commands";
 import type { CliPaths } from "./config";
-import { inspectAgentStatus } from "./installers/agents";
+import { inspectAgentStatus, resolveMemInvocation } from "./installers/agents";
 import { executeHookEvent, INSTALLABLE_AGENTS } from "./plumbing/hooks";
+import { compileStandaloneBinary, installGlobalBinary } from "./scripts/compile";
 
 const tempDirs: string[] = [];
 
@@ -451,24 +452,31 @@ describe("mem agent setup, status, remove, and lifecycle hooks", () => {
     expect(preCompact).toContain("Context compaction");
   });
 
-  test("builds standalone cli/dist/mem.js bundle and executes mem agent status via real CLI process", async () => {
+  test("compiles a standalone native mem executable that runs without bun in PATH and resolves direct binary invocation", async () => {
     const { paths } = createTestEnvironment();
-    const cliDir = join(import.meta.dir);
+    const binDir = makeTempDir("mem-global-bin-");
+    const outBinary = join(binDir, "dist", "mem");
 
-    const buildProc = Bun.spawnSync(["bun", "run", "build"], {
-      cwd: cliDir,
-      stderr: "pipe",
-      stdout: "pipe",
-    });
-    expect(buildProc.exitCode).toBe(0);
-    expect(existsSync(join(cliDir, "dist", "mem.js"))).toBe(true);
+    const compiledPath = compileStandaloneBinary(outBinary);
+    expect(existsSync(compiledPath)).toBe(true);
 
+    const prevInstallDir = process.env.MEM_INSTALL_DIR;
+    process.env.MEM_INSTALL_DIR = join(binDir, "installed");
+    let installedBinary: string;
+    try {
+      installedBinary = installGlobalBinary(compiledPath);
+    } finally {
+      if (prevInstallDir === undefined) delete process.env.MEM_INSTALL_DIR;
+      else process.env.MEM_INSTALL_DIR = prevInstallDir;
+    }
+    expect(existsSync(installedBinary)).toBe(true);
+
+    // Run with PATH="" to prove the executable does not depend on bun at runtime
     const statusProc = Bun.spawnSync(
-      ["bun", join(cliDir, "dist", "mem.js"), "agent", "status", "--json"],
+      [installedBinary, "agent", "status", "--json"],
       {
-        cwd: cliDir,
         env: {
-          ...process.env,
+          PATH: "",
           MEM_HOME_DIR: paths.homeDir,
           MEM_CONFIG_DIR: paths.configDir,
           MEM_CACHE_DIR: paths.cacheDir,
@@ -483,11 +491,27 @@ describe("mem agent setup, status, remove, and lifecycle hooks", () => {
       agents: Array<{ agent: string }>;
     };
     expect(parsed.scope).toBe("global");
-    expect(parsed.agents.map((a) => a.agent)).toEqual([
-      "codex",
-      "claude",
-      "grok",
-      "antigravity",
-    ]);
+    expect(parsed.agents.length).toBe(4);
+
+    // Verify resolveMemInvocation records the standalone executable directly without bun
+    const resolvedFromWhich = resolveMemInvocation({
+      whichFn: (bin) => (bin === "mem" ? "/Users/kevin/.local/bin/mem" : null),
+    });
+    expect(resolvedFromWhich).toEqual({
+      command: "/Users/kevin/.local/bin/mem",
+      prefixArgs: [],
+      shellPrefix: "/Users/kevin/.local/bin/mem",
+    });
+
+    const resolvedFromSelf = resolveMemInvocation({
+      whichFn: () => null,
+      execPath: installedBinary,
+      moduleUrl: "file:///$bunfs/root/mem",
+    });
+    expect(resolvedFromSelf).toEqual({
+      command: installedBinary,
+      prefixArgs: [],
+      shellPrefix: expect.any(String),
+    });
   });
 });

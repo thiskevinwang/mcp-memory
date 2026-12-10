@@ -13,6 +13,8 @@
   "scripts": {
     "dev": "bun ./bin/mem.ts",
     "build": "bun build ./bin/mem.ts --target=bun --outfile=./dist/mem.js && chmod +x ./dist/mem.js",
+    "compile": "bun ./scripts/compile.ts",
+    "install:global": "bun ./scripts/compile.ts --install",
     "prepack": "bun run build"
   },
   "dependencies": {

@@ -112,7 +112,11 @@ export async function runAgentSetupCommand(
   }
 
   const invocation =
-    options.invocation ?? resolveMemInvocation({ whichFn: options.whichFn });
+    options.invocation ??
+    resolveMemInvocation({
+      whichFn: options.whichFn,
+      homeDir: runtime.paths.homeDir,
+    });
 
   for (const agent of selectedAgents) {
     try {

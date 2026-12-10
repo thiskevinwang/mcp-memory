@@ -54,6 +54,9 @@ export interface MemExecutableInvocation {
 export function resolveMemInvocation(options?: {
   whichFn?: (bin: string) => string | null;
   env?: NodeJS.ProcessEnv;
+  execPath?: string;
+  moduleUrl?: string;
+  homeDir?: string;
 }): MemExecutableInvocation {
   const whichFn = options?.whichFn ?? ((bin) => Bun.which(bin));
   const envOverride = options?.env?.MEM_BIN_COMMAND?.trim();
@@ -65,24 +68,56 @@ export function resolveMemInvocation(options?: {
     };
   }
 
+  // Prefer an installed `mem` binary on PATH, recording its resolved path so GUI
+  // agent hosts without ~/.local/bin in launchd PATH still invoke it directly without bun.
   const globalMem = whichFn("mem");
   if (globalMem) {
     return {
-      command: "mem",
+      command: globalMem,
       prefixArgs: [],
-      shellPrefix: "mem",
+      shellPrefix: quoteShellToken(globalMem),
+    };
+  }
+
+  if (options?.homeDir) {
+    const binName = process.platform === "win32" ? "mem.exe" : "mem";
+    const localBinCandidate = join(options.homeDir, ".local", "bin", binName);
+    if (existsSync(localBinCandidate)) {
+      return {
+        command: localBinCandidate,
+        prefixArgs: [],
+        shellPrefix: quoteShellToken(localBinCandidate),
+      };
+    }
+  }
+
+  // If currently executing inside a `bun build --compile` standalone binary,
+  // process.execPath is already the native `mem` binary itself.
+  const currentExecPath = options?.execPath ?? process.execPath;
+  const currentModuleUrl = options?.moduleUrl ?? import.meta.url;
+  if (isStandaloneCompiledBinary(currentExecPath, currentModuleUrl)) {
+    return {
+      command: currentExecPath,
+      prefixArgs: [],
+      shellPrefix: quoteShellToken(currentExecPath),
     };
   }
 
   const entryScript = resolve(
-    fileURLToPath(new URL("../bin/mem.ts", import.meta.url)),
+    fileURLToPath(new URL("../bin/mem.ts", currentModuleUrl)),
   );
-  const bunBin = whichFn("bun") ?? process.execPath;
+  const bunBin = whichFn("bun") ?? currentExecPath;
   return {
     command: bunBin,
     prefixArgs: [entryScript],
     shellPrefix: `${quoteShellToken(bunBin)} ${quoteShellToken(entryScript)}`,
   };
+}
+
+function isStandaloneCompiledBinary(execPath: string, moduleUrl: string): boolean {
+  if (moduleUrl.includes("/$bunfs/")) return true;
+  const base = execPath.split(/[\\/]/).pop()?.toLowerCase() ?? "";
+  return base !== "bun" && base !== "bun.exe" && base !== "node" && base !== "node.exe";
 }
 
 export function getAgentTargetPaths(

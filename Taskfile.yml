@@ -56,27 +56,32 @@ tasks:
       - bun ./cli/bin/mem.ts {{.CLI_ARGS}}
 
   cli:build:
-    desc: Build the standalone mem CLI bundle in cli/dist/mem.js
+    desc: Bundle cli/dist/mem.js for npm package publishing
     dir: cli
     cmds:
       - bun run build
 
-  cli:install:
-    desc: Build and install the mem CLI globally with Bun
-    deps:
-      - cli:build
+  cli:compile:
+    desc: Compile a standalone native mem executable in cli/dist/mem that runs without Bun
     cmds:
-      - bun install -g ./cli
+      - bun ./cli/scripts/compile.ts
+
+  cli:install:
+    desc: Compile and install the standalone native mem executable globally to ~/.local/bin/mem
+    cmds:
+      - bun ./cli/scripts/compile.ts --install
 
   cli:uninstall:
-    desc: Remove the globally installed mem CLI from Bun
+    desc: Remove the globally installed standalone mem executable
     cmds:
-      - bun remove -g @thiskevinwang/mem
+      - bun ./cli/scripts/compile.ts --uninstall
 
   cli:setup:
-    desc: Run mem agent setup to configure MCP, skill, and hooks
+    desc: Install the standalone mem executable globally and run mem agent setup
+    deps:
+      - cli:install
     cmds:
-      - bun ./cli/bin/mem.ts agent setup {{.CLI_ARGS}}
+      - ./cli/dist/mem agent setup {{.CLI_ARGS}}
 
   cli:status:
     desc: Check mem agent integration status across agents

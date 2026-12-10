@@ -4,14 +4,14 @@
 
 ## Quick start with `mem`
 
-Install and configure `mcp-memory` across Codex, Claude Code, Grok, and Antigravity:
+Compile and install the standalone `mem` binary to `~/.local/bin/mem` and configure Codex, Claude Code, Grok, and Antigravity:
 
 ```bash
 task cli:install
 mem agent setup
 ```
 
-`mem agent setup` completes browser OAuth once, saves refreshable credentials in `~/.config/mem/` with `0600` permissions, registers `mem mcp` as a local stdio MCP proxy, installs the `memory` skill, and wires lifecycle hooks for each selected agent.
+`task cli:install` builds a native `mem` executable via `bun build --compile` so agents and lifecycle hooks invoke `mem` directly without requiring Bun at runtime. `mem agent setup` completes browser OAuth once, saves refreshable credentials in `~/.config/mem/` with `0600` permissions, registers `mem mcp` as a local stdio MCP proxy, installs the `memory` skill, and wires lifecycle hooks for each selected agent.
 
 ### CLI commands
 
