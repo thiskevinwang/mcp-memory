@@ -18,6 +18,7 @@ export const KNOWN_AGENTS = [
   "claude",
   "grok",
   "antigravity",
+  "pi",
   "cli",
   "mcp",
 ] as const;

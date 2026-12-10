@@ -4,21 +4,21 @@
 
 ## Quick start with `mem`
 
-Compile and install the standalone `mem` binary to `~/.local/bin/mem` and configure Codex, Claude Code, Grok, and Antigravity:
+Compile and install the standalone `mem` binary to `~/.local/bin/mem` and configure Codex, Claude Code, Grok, Antigravity, and Pi:
 
 ```bash
 task cli:install
 mem agent setup
 ```
 
-`task cli:install` builds a native `mem` executable via `bun build --compile` so agents and lifecycle hooks invoke `mem` directly without requiring Bun at runtime. `mem agent setup` completes browser OAuth once, saves refreshable credentials in `~/.config/mem/` with `0600` permissions, registers `mem mcp` as a local stdio MCP proxy, installs the `memory` skill, and wires lifecycle hooks for each selected agent.
+`task cli:install` builds a native `mem` executable via `bun build --compile` so agents and lifecycle hooks invoke `mem` directly without requiring Bun at runtime. `mem agent setup` completes browser OAuth once, saves refreshable credentials in `~/.config/mem/` with `0600` permissions, registers `mem mcp` as a local stdio MCP proxy, installs the `memory` skill, and wires lifecycle hooks or extensions for each selected agent.
 
 ### CLI commands
 
 ```bash
-mem agent setup [--agents codex,claude,grok,antigravity] [--project] [--url <url>] [--yes]
+mem agent setup [--agents codex,claude,grok,antigravity,pi] [--project] [--url <url>] [--yes]
 mem agent status [--project] [--json]
-mem agent remove [--agents codex,claude,grok,antigravity] [--project]
+mem agent remove [--agents codex,claude,grok,antigravity,pi] [--project]
 
 mem login [--url <url>]
 mem logout

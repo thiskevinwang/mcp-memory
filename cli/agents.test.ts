@@ -157,7 +157,7 @@ function createTestEnvironment() {
 }
 
 describe("mem agent setup, status, remove, and lifecycle hooks", () => {
-  test("idempotently installs and removes MCP, SKILL.md, and hooks across Codex, Claude, Grok, and Antigravity while preserving user configs", async () => {
+  test("idempotently installs and removes MCP, SKILL.md, and hooks across Codex, Claude, Grok, Antigravity, and Pi while preserving user configs", async () => {
     const { paths, projectDir, runtime } = createTestEnvironment();
 
     // Seed pre-existing user settings and comments across all 4 agents, including
@@ -234,6 +234,17 @@ describe("mem agent setup, status, remove, and lifecycle hooks", () => {
       "utf8",
     );
 
+    mkdirSync(join(paths.homeDir, ".pi", "agent"), { recursive: true });
+    writeFileSync(
+      join(paths.homeDir, ".pi", "agent", "mcp.json"),
+      JSON.stringify(
+        { mcpServers: { filesystem: { command: "fs-mcp" } } },
+        null,
+        2,
+      ),
+      "utf8",
+    );
+
     const invocation = {
       command: "mem",
       prefixArgs: [],
@@ -242,13 +253,13 @@ describe("mem agent setup, status, remove, and lifecycle hooks", () => {
 
     // Run setup twice to prove idempotency
     await runAgentSetupCommand(runtime, {
-      agentsFlag: "codex,claude,grok,antigravity",
+      agentsFlag: "codex,claude,grok,antigravity,pi",
       yes: true,
       skipAuth: true,
       invocation,
     });
     await runAgentSetupCommand(runtime, {
-      agentsFlag: "codex,claude,grok,antigravity",
+      agentsFlag: "codex,claude,grok,antigravity,pi",
       yes: true,
       skipAuth: true,
       invocation,
@@ -288,6 +299,28 @@ describe("mem agent setup, status, remove, and lifecycle hooks", () => {
     expect(claudeSettings.hooks.SessionStart.length).toBe(2);
     expect(claudeSettings.hooks.PreCompact.length).toBe(1);
 
+    // Verify Pi mcp.json sets exposure="direct" and preserves existing servers,
+    // and generates ~/.pi/agent/extensions/mcp-memory.ts
+    const piMcp = JSON.parse(
+      readFileSync(join(paths.homeDir, ".pi", "agent", "mcp.json"), "utf8"),
+    ) as {
+      mcpServers: Record<
+        string,
+        { command: string; args: string[]; exposure?: string }
+      >;
+    };
+    expect(piMcp.mcpServers.filesystem?.command).toBe("fs-mcp");
+    expect(piMcp.mcpServers["mcp-memory"]).toMatchObject({
+      command: "mem",
+      args: ["mcp", "--agent", "pi"],
+      exposure: "direct",
+    });
+    const piExtSource = readFileSync(
+      join(paths.homeDir, ".pi", "agent", "extensions", "mcp-memory.ts"),
+      "utf8",
+    );
+    expect(piExtSource).toContain(`pi.on("before_agent_start"`);
+
     // Status JSON works
     const statusOut: string[] = [];
     runAgentStatusCommand(
@@ -297,11 +330,12 @@ describe("mem agent setup, status, remove, and lifecycle hooks", () => {
     const parsedStatus = JSON.parse(statusOut.join("\n")) as {
       agents: Array<{ mcpConfigured: boolean }>;
     };
+    expect(parsedStatus.agents.length).toBe(5);
     expect(parsedStatus.agents.every((a) => a.mcpConfigured)).toBe(true);
 
-    // Remove all 4 integrations and verify user configs remain intact
+    // Remove all 5 integrations and verify user configs remain intact
     runAgentRemoveCommand(runtime, {
-      agentsFlag: "codex,claude,grok,antigravity",
+      agentsFlag: "codex,claude,grok,antigravity,pi",
     });
 
     for (const agent of INSTALLABLE_AGENTS) {
@@ -330,6 +364,17 @@ describe("mem agent setup, status, remove, and lifecycle hooks", () => {
     ) as Record<string, unknown>;
     expect(agyHooksAfterRemove["lint-checker"]).toBeDefined();
     expect(agyHooksAfterRemove["mcp-memory"]).toBeUndefined();
+
+    const piMcpAfterRemove = JSON.parse(
+      readFileSync(join(paths.homeDir, ".pi", "agent", "mcp.json"), "utf8"),
+    ) as { mcpServers: Record<string, unknown> };
+    expect(piMcpAfterRemove.mcpServers.filesystem).toBeDefined();
+    expect(piMcpAfterRemove.mcpServers["mcp-memory"]).toBeUndefined();
+    expect(
+      existsSync(
+        join(paths.homeDir, ".pi", "agent", "extensions", "mcp-memory.ts"),
+      ),
+    ).toBe(false);
   });
 
   test("executes SessionStart, PreCompact, and Antigravity PreInvocation hooks with session deduplication and strict protojson", async () => {
@@ -491,7 +536,7 @@ describe("mem agent setup, status, remove, and lifecycle hooks", () => {
       agents: Array<{ agent: string }>;
     };
     expect(parsed.scope).toBe("global");
-    expect(parsed.agents.length).toBe(4);
+    expect(parsed.agents.length).toBe(5);
 
     // Verify resolveMemInvocation records the standalone executable directly without bun
     const resolvedFromWhich = resolveMemInvocation({

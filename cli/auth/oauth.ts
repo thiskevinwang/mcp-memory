@@ -80,11 +80,15 @@ export class MemOAuthProvider implements OAuthClientProvider {
     this.launchBrowser = options.launchBrowser ?? defaultOpenBrowser;
 
     if (existsSync(this.path)) {
-      const parsed = JSON.parse(
-        readFileSync(this.path, "utf8"),
-      ) as SavedOAuthState;
-      if (parsed && typeof parsed.clients === "object" && parsed.clients) {
-        this.saved = parsed;
+      try {
+        const parsed = JSON.parse(
+          readFileSync(this.path, "utf8"),
+        ) as SavedOAuthState;
+        if (parsed && typeof parsed.clients === "object" && parsed.clients) {
+          this.saved = parsed;
+        }
+      } catch {
+        // Ignore unreadable or malformed token store until auth is required
       }
     }
   }

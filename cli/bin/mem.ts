@@ -28,9 +28,9 @@ import { runMcpStdioProxy } from "../plumbing/mcp-proxy";
 const HELP_TEXT = `mem - cross-agent memory CLI for mcp-memory
 
 Usage:
-  mem agent setup [--agents codex,claude,grok,antigravity] [--project] [--url <url>] [--yes]
+  mem agent setup [--agents codex,claude,grok,antigravity,pi] [--project] [--url <url>] [--yes]
   mem agent status [--project] [--json]
-  mem agent remove [--agents codex,claude,grok,antigravity] [--project]
+  mem agent remove [--agents codex,claude,grok,antigravity,pi] [--project]
 
   mem login [--url <url>]
   mem logout

@@ -13,6 +13,7 @@ export const INSTALLABLE_AGENTS = [
   "claude",
   "grok",
   "antigravity",
+  "pi",
 ] as const;
 export type InstallableAgent = (typeof INSTALLABLE_AGENTS)[number];
 
