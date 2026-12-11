@@ -79,17 +79,23 @@ export class MemOAuthProvider implements OAuthClientProvider {
     this.onAuthUrl = options.onAuthUrl;
     this.launchBrowser = options.launchBrowser ?? defaultOpenBrowser;
 
-    if (existsSync(this.path)) {
-      try {
-        const parsed = JSON.parse(
-          readFileSync(this.path, "utf8"),
-        ) as SavedOAuthState;
-        if (parsed && typeof parsed.clients === "object" && parsed.clients) {
-          this.saved = parsed;
-        }
-      } catch {
-        // Ignore unreadable or malformed token store until auth is required
+    this.reloadFromDisk();
+  }
+
+  private reloadFromDisk(): void {
+    if (!existsSync(this.path)) {
+      this.saved = { clients: {} };
+      return;
+    }
+    try {
+      const parsed = JSON.parse(
+        readFileSync(this.path, "utf8"),
+      ) as SavedOAuthState;
+      if (parsed && typeof parsed.clients === "object" && parsed.clients) {
+        this.saved = parsed;
       }
+    } catch {
+      // Ignore unreadable or malformed token store until auth is required
     }
   }
 
@@ -98,6 +104,7 @@ export class MemOAuthProvider implements OAuthClientProvider {
   }
 
   hasValidAccessToken(nowMs = Date.now()): boolean {
+    this.reloadFromDisk();
     const tokens = this.saved.tokens;
     if (!tokens?.access_token) return false;
     if (
@@ -110,14 +117,19 @@ export class MemOAuthProvider implements OAuthClientProvider {
   }
 
   hasStoredSession(): boolean {
-    return Boolean(this.saved.tokens?.access_token || this.saved.tokens?.refresh_token);
+    this.reloadFromDisk();
+    return Boolean(
+      this.saved.tokens?.access_token || this.saved.tokens?.refresh_token,
+    );
   }
 
   expiresAt(): number | undefined {
+    this.reloadFromDisk();
     return this.saved.expiresAt;
   }
 
   clientInformation(ctx?: OAuthClientInformationContext) {
+    this.reloadFromDisk();
     return ctx ? this.saved.clients[ctx.issuer] : undefined;
   }
 
@@ -125,6 +137,7 @@ export class MemOAuthProvider implements OAuthClientProvider {
     info: StoredOAuthClientInformation,
     ctx?: OAuthClientInformationContext,
   ): void {
+    this.reloadFromDisk();
     const issuer = ctx?.issuer ?? info.issuer;
     if (!issuer) throw new Error("Client credentials require an issuer.");
     this.saved.clients[issuer] = { ...info, issuer };
@@ -132,6 +145,7 @@ export class MemOAuthProvider implements OAuthClientProvider {
   }
 
   tokens(ctx?: OAuthClientInformationContext) {
+    this.reloadFromDisk();
     const tokens = this.saved.tokens;
     if (!tokens) return undefined;
     if (ctx && tokens.issuer && tokens.issuer !== ctx.issuer) {
@@ -166,6 +180,7 @@ export class MemOAuthProvider implements OAuthClientProvider {
   }
 
   discoveryState(): OAuthDiscoveryState | undefined {
+    this.reloadFromDisk();
     return this.saved.discovery;
   }
 
