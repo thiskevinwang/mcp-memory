@@ -7,11 +7,11 @@
 Compile and install the standalone `mem` binary to `~/.local/bin/mem` and configure Codex, Claude Code, Grok, Antigravity, and Pi:
 
 ```bash
-task cli:install
+mise run cli:install
 mem agent setup
 ```
 
-`task cli:install` builds a native `mem` executable via `bun build --compile` so agents and lifecycle hooks invoke `mem` directly without requiring Bun at runtime. `mem agent setup` completes browser OAuth once, saves refreshable credentials in `~/.config/mem/` with `0600` permissions, registers `mem mcp` as a local stdio MCP proxy, installs the `memory` skill, and wires lifecycle hooks or extensions for each selected agent.
+`mise run cli:install` builds a native `mem` executable via `bun build --compile` so agents and lifecycle hooks invoke `mem` directly without requiring Bun at runtime. `mem agent setup` completes browser OAuth once, saves refreshable credentials in `~/.config/mem/` with `0600` permissions, registers `mem mcp` as a local stdio MCP proxy, installs the `memory` skill, and wires lifecycle hooks or extensions for each selected agent.
 
 ### CLI commands
 
@@ -66,7 +66,7 @@ Listing tools and calling `whoami` without `requireAuth` remain public actions p
 Provision the Vectorize metadata indexes once before deploying typed writes:
 
 ```bash
-task vectorize:setup
-task test
-task deploy
+mise run vectorize:setup
+mise run test
+mise run deploy
 ```

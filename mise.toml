@@ -1,0 +1,79 @@
+[tasks.dev]
+description = "Start the local Cloudflare Worker development server"
+quiet = true
+run = "bun run dev"
+
+[tasks.deploy]
+description = "Typecheck and deploy the Cloudflare Worker"
+depends = ["typecheck"]
+run = "bunx wrangler deploy"
+
+[tasks.tail]
+description = "Stream live logs from the deployed Cloudflare Worker"
+run = "bunx wrangler tail"
+
+[tasks.types]
+description = "Generate Cloudflare Worker runtime and binding types"
+run = "bunx wrangler types"
+
+[tasks.typecheck]
+description = "Generate Worker types and run TypeScript typechecking"
+run = "bun run typecheck"
+
+[tasks.test]
+description = "Run server, schema, storage, and CLI tests"
+run = "bun test schemas/ storage/ api/ cli/"
+
+[tasks."vectorize:setup"]
+description = "Create required Vectorize metadata indexes for type, scope, project, and createdAtDay"
+run = [
+  "bunx wrangler vectorize create-metadata-index mcp-memory-qwen3 --property-name=type --type=string",
+  "bunx wrangler vectorize create-metadata-index mcp-memory-qwen3 --property-name=scope --type=string",
+  "bunx wrangler vectorize create-metadata-index mcp-memory-qwen3 --property-name=project --type=string",
+  "bunx wrangler vectorize create-metadata-index mcp-memory-qwen3 --property-name=createdAtDay --type=number",
+]
+
+[tasks."vectorize:info"]
+description = "Inspect the Vectorize index and its configured metadata indexes"
+run = [
+  "bunx wrangler vectorize info mcp-memory-qwen3",
+  "bunx wrangler vectorize list-metadata-index mcp-memory-qwen3",
+]
+
+[tasks.cli]
+description = "Run the mem CLI from source"
+run = "bun ./cli/bin/mem.ts"
+
+[tasks."cli:build"]
+description = "Bundle cli/dist/mem.js for npm package publishing"
+dir = "cli"
+run = "bun run build"
+
+[tasks."cli:compile"]
+description = "Compile a standalone native mem executable in cli/dist/mem that runs without Bun"
+run = "bun ./cli/scripts/compile.ts"
+
+[tasks."cli:install"]
+description = "Compile and install the standalone native mem executable globally to ~/.local/bin/mem"
+run = "bun ./cli/scripts/compile.ts --install"
+
+[tasks."cli:uninstall"]
+description = "Remove the globally installed standalone mem executable"
+run = "bun ./cli/scripts/compile.ts --uninstall"
+
+[tasks."cli:setup"]
+description = "Install the standalone mem executable globally and run mem agent setup"
+depends = ["cli:install"]
+run = "./cli/dist/mem agent setup"
+
+[tasks."cli:status"]
+description = "Check mem agent integration status across agents"
+run = "bun ./cli/bin/mem.ts agent status"
+
+[tasks."inspect:dev"]
+description = "Start the MCP inspector against the local dev server"
+run = "bunx @modelcontextprotocol/inspector http://localhost:8787/mcp"
+
+[tasks.inspect]
+description = "Start the MCP inspector"
+run = "bunx @modelcontextprotocol/inspector"
