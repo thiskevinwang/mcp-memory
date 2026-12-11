@@ -22,7 +22,7 @@ run = "bun run typecheck"
 
 [tasks.test]
 description = "Run server, schema, storage, and CLI tests"
-run = "bun test schemas/ storage/ api/ cli/"
+run = "bun test clerk-auth.test.ts schemas/ storage/ api/ cli/"
 
 [tasks."vectorize:setup"]
 description = "Create required Vectorize metadata indexes for type, scope, project, and createdAtDay"
