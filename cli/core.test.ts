@@ -322,4 +322,29 @@ describe("mem CLI core, project detection, preload cache, and stdio MCP proxy", 
     });
     expect(out.join("\n")).toContain("project:my-custom-app");
   });
+
+  test("running mem mcp daemon picks up OAuth tokens saved later by mem login without a restart", () => {
+    const dir = makeTempDir("mem-hot-reload-");
+    const paths: CliPaths = {
+      homeDir: join(dir, "home"),
+      configDir: join(dir, "config"),
+      cacheDir: join(dir, "cache"),
+    };
+    const serverUrl = new URL("http://localhost:8787/mcp");
+
+    // Long-lived daemon starts before login
+    const daemonProvider = new MemOAuthProvider(serverUrl, { paths });
+    expect(daemonProvider.hasValidAccessToken()).toBe(false);
+
+    // Separate CLI process completes mem login
+    const loginProvider = new MemOAuthProvider(serverUrl, { paths });
+    loginProvider.saveTokens({
+      access_token: "fresh-login-token",
+      token_type: "Bearer",
+      expires_in: 3600,
+    });
+
+    expect(daemonProvider.hasValidAccessToken()).toBe(true);
+    expect(daemonProvider.tokens()?.access_token).toBe("fresh-login-token");
+  });
 });
